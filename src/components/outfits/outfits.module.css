@@ -1,3 +1,50 @@
+.board {
+  display: flex;
+  gap: 8px;
+  min-height: 136px;
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  scrollbar-width: none;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1 0 58px;
+  max-width: 76px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.slot img,
+.slotEmpty {
+  width: 100%;
+  height: 92px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--photo);
+}
+
+.slotEmpty {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--line);
+  background: transparent;
+  font-size: 1.25rem;
+}
+
+.slot span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .collage {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -61,53 +108,6 @@
   position: absolute;
   top: 8px;
   right: 6px;
-}
-
-.board {
-  display: flex;
-  gap: 8px;
-  min-height: 136px;
-  overflow-x: auto;
-  padding: 12px;
-  border-radius: 20px;
-  background: var(--surface);
-  scrollbar-width: none;
-}
-
-.slot {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex: 1 0 58px;
-  max-width: 76px;
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-
-.slot img,
-.slotEmpty {
-  width: 100%;
-  height: 92px;
-  border-radius: 12px;
-  object-fit: cover;
-  background: var(--photo);
-}
-
-.slotEmpty {
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--line);
-  background: transparent;
-  font-size: 1.25rem;
-}
-
-.slot span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .hero {

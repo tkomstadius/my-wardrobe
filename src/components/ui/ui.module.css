@@ -14,18 +14,12 @@
     opacity 0.12s;
 }
 
-.button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
 .button:disabled {
   opacity: 0.6;
 }
 
-.primary:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
-  opacity: 1;
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .button svg {
@@ -36,6 +30,12 @@
 .primary {
   background: var(--lime);
   color: var(--on-color);
+}
+
+.primary:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  opacity: 1;
 }
 
 .secondary {
@@ -252,6 +252,7 @@ textarea.input {
 }
 
 .stickyBar button[type="submit"],
+/* biome-ignore lint/style/noDescendingSpecificity: only adds a shadow, no rule above sets one */
 .stickyBar > .button {
   box-shadow: 0 8px 24px #0009;
 }

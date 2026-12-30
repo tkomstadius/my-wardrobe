@@ -85,7 +85,7 @@ export function WearLogger({
     <>
       {todayItems.length > 0 && (
         <section className={cx(ui.card, styles.logged)}>
-          <span className={cx(ui.sticker, styles.sticker)}>Nice fit!</span>
+          <span className={cx(ui.sticker, styles.sticker)}>Good job!</span>
           <button
             type="button"
             className={styles.loggedToggle}
