@@ -80,7 +80,7 @@ export function StatsPage() {
           <strong>{stats.totalWears}</strong>wears
         </div>
         <Link to="/items?wear=never" className={styles.big}>
-          <strong>{items.filter((i) => i.wearCount === 0).length}</strong>never worn
+          <strong>{stats.neverWorn.length}</strong>never worn
         </Link>
       </div>
       <p className={ui.muted}>{stats.averageWears.toFixed(1)} wears per item on average</p>
@@ -104,11 +104,7 @@ export function StatsPage() {
         {list.length === 0 && <p className={ui.muted}>Nothing here.</p>}
         <div>
           {list.slice(0, showAll ? undefined : 5).map((item) => (
-            <Row
-              key={item.id}
-              item={item}
-              value={`${view === 'never' ? item.wearCount : item.wearHistory.length}×`}
-            />
+            <Row key={item.id} item={item} value={`${item.wearHistory.length}×`} />
           ))}
         </div>
         {list.length > 5 && (

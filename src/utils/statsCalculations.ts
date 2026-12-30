@@ -128,8 +128,8 @@ export function calculateFullStats(items: WardrobeItem[]): FullStats {
     .sort((a, b) => getAppTrackedWears(a) - getAppTrackedWears(b))
     .slice(0, 10);
 
-  // Never worn items (in app)
-  const neverWorn = items.filter((item) => getAppTrackedWears(item) === 0);
+  // Never worn at all, counting wears from before the item was added (same as the items filter)
+  const neverWorn = items.filter((item) => item.wearCount === 0);
 
   // Favorites - highest wear rate per month owned
   // Excludes: dog casual, outerwear, jewelry, shoes, accessories
