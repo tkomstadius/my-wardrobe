@@ -45,6 +45,19 @@ instead:
 4. Verify RLS is still enabled on every table afterward:
    `psql "$DATABASE_URL" -c "SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace;"`
 
+### Backups
+
+`pnpm backup` (`scripts/backup.mjs`) saves the database and photos to `~/Backups/my-wardrobe`
+(override with `BACKUP_DIR`). It only reads from Supabase. Needs `SUPABASE_SECRET_KEY` in `.env`
+for the photos, and a `pg_dump` at least as new as the server (or Docker running).
+
+- `database/<timestamp>/` — `wardrobe.dump` (public schema, for `pg_restore`), `accounts.sql`
+  (user ids that the rows reference), `photo-access-rules.sql` (reference copy of the storage policies)
+- `photos/` — one copy of every photo; later runs only fetch new or changed ones, and photos
+  deleted in the app are kept
+- Restoring into a new project: enable the `vector` extension (in the `extensions`
+  schema) and load the accounts first. A "schema public already exists" error is harmless
+
 ## After Making Changes
 
 Always run these checks before considering work complete:
