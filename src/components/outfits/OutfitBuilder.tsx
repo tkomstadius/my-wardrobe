@@ -53,6 +53,41 @@ export function OutfitBuilder({ items, outfit, submitLabel, error }: OutfitBuild
 
   return (
     <Form method="post" replace className={formStyles.form}>
+      <details className={formStyles.details} open>
+        <summary>Photo, note and rating</summary>
+        <div>
+          <ImagePicker originalImageUrl={outfit?.photo} />
+          <Field label="Name or note">
+            <textarea
+              className={ui.input}
+              name="notes"
+              rows={2}
+              defaultValue={outfit?.notes}
+              placeholder="e.g. Office Friday"
+            />
+          </Field>
+          <Field label="Date">
+            <input
+              className={ui.input}
+              type="date"
+              name="createdDate"
+              defaultValue={formatDate(outfit?.createdAt ?? new Date())}
+            />
+          </Field>
+          <div className={ui.chips}>
+            {RATINGS.map((r) => (
+              <Chip
+                key={r.value}
+                pressed={rating === r.value}
+                onClick={() => setRating(rating === r.value ? undefined : r.value)}
+              >
+                {r.emoji} {r.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      </details>
+
       <div className={styles.board}>
         {chosen.map((item) => (
           <button
@@ -106,40 +141,6 @@ export function OutfitBuilder({ items, outfit, submitLabel, error }: OutfitBuild
         }
       </ItemBrowser>
 
-      <details className={formStyles.details} open={Boolean(outfit)}>
-        <summary>Photo, note and rating</summary>
-        <div>
-          <ImagePicker originalImageUrl={outfit?.photo} />
-          <Field label="Name or note">
-            <textarea
-              className={ui.input}
-              name="notes"
-              rows={2}
-              defaultValue={outfit?.notes}
-              placeholder="e.g. Office Friday"
-            />
-          </Field>
-          <Field label="Date">
-            <input
-              className={ui.input}
-              type="date"
-              name="createdDate"
-              defaultValue={formatDate(outfit?.createdAt ?? new Date())}
-            />
-          </Field>
-          <div className={ui.chips}>
-            {RATINGS.map((r) => (
-              <Chip
-                key={r.value}
-                pressed={rating === r.value}
-                onClick={() => setRating(rating === r.value ? undefined : r.value)}
-              >
-                {r.emoji} {r.label}
-              </Chip>
-            ))}
-          </div>
-        </div>
-      </details>
       <input type="hidden" name="rating" value={rating ?? ''} />
       <input type="hidden" name="itemIds" value={JSON.stringify(selected)} />
 

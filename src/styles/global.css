@@ -31,7 +31,9 @@
   --radius-lg: 24px;
   --pill: 999px;
   --nav-height: 60px;
-  --nav-space: calc(var(--nav-height) + 28px + env(safe-area-inset-bottom));
+  /* Sits partly inside the iPhone home indicator area, as native floating tab bars do */
+  --nav-bottom: max(12px, env(safe-area-inset-bottom) - 12px);
+  --nav-space: calc(var(--nav-height) + var(--nav-bottom) + 14px);
 
   font-family: var(--body);
   -webkit-font-smoothing: antialiased;
