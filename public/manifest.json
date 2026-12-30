@@ -4,8 +4,8 @@
   "description": "Personal wardrobe tracking app",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141416",
-  "theme_color": "#141416",
+  "background_color": "#150f19",
+  "theme_color": "#150f19",
   "orientation": "portrait",
   "icons": [
     {

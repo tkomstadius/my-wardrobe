@@ -4,7 +4,6 @@ import {
   differenceInYears,
   format,
   set,
-  startOfDay,
   subDays,
   subMonths,
   subYears,
@@ -28,16 +27,6 @@ export function getDaysAgo(days: number): Date {
   return subDays(new Date(), days);
 }
 
-// Get date X months ago from now
-export function getMonthsAgo(months: number): Date {
-  return subMonths(new Date(), months);
-}
-
-// Normalize a date to the start of the day (00:00:00.000)
-export function normalizeToStartOfDay(date: Date): Date {
-  return startOfDay(date);
-}
-
 // Normalize a date to noon (12:00:00.000) to avoid timezone issues
 export function normalizeToNoon(date: Date | string): Date {
   return set(new Date(date), {
@@ -46,25 +35,6 @@ export function normalizeToNoon(date: Date | string): Date {
     seconds: 0,
     milliseconds: 0,
   });
-}
-
-// Check if two dates are on the same day
-export function isSameDay(date1: Date, date2: Date): boolean {
-  return normalizeToStartOfDay(date1).getTime() === normalizeToStartOfDay(date2).getTime();
-}
-
-// Count how many times an item was worn in a date range
-export function countWearsInRange(
-  wearHistory: Date[],
-  startDate: Date,
-  endDate: Date = new Date(),
-): number {
-  if (!wearHistory || wearHistory.length === 0) return 0;
-
-  return wearHistory.filter((wearDate) => {
-    const date = new Date(wearDate);
-    return date >= startDate && date <= endDate;
-  }).length;
 }
 
 // Get the most recent wear date from wear history
@@ -97,17 +67,8 @@ export function formatLastWorn(wearHistory: Date[]): string {
   return `${Math.floor(days / 365)} year${Math.floor(days / 365) > 1 ? 's' : ''} ago`;
 }
 
-// Get badge text for recently worn items (e.g., "Worn today", "Worn this week")
-export function getRecentWearBadge(wearHistory?: Date[]): string | null {
-  const days = getDaysSinceLastWorn(wearHistory || []);
-  if (days === undefined) return null;
-  if (days === 0) return 'Worn today';
-  if (days <= 7) return 'Worn this week';
-  return null;
-}
-
 // Calculate the age of an item from purchase date
-export function calculateItemAge(purchaseDate: Date): {
+function calculateItemAge(purchaseDate: Date): {
   years: number;
   months: number;
   days: number;

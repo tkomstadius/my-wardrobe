@@ -37,14 +37,14 @@ function getWearRatePerMonth(item: WardrobeItem): number {
   return wears / Math.max(monthsOwned, 0.5);
 }
 
-export interface CategoryFavorite {
+interface CategoryFavorite {
   category: string;
   categoryId: string;
   item: WardrobeItem;
   wearRate: number;
 }
 
-export interface QuickStats {
+interface QuickStats {
   totalItems: number;
   totalWears: number;
   averageWears: number;
@@ -75,7 +75,7 @@ export interface FullStats extends QuickStats {
 /**
  * Calculate quick stats for home page
  */
-export function calculateQuickStats(items: WardrobeItem[]): QuickStats {
+function calculateQuickStats(items: WardrobeItem[]): QuickStats {
   const totalItems = items.length;
   const totalWears = items.reduce((sum, item) => sum + getAppTrackedWears(item), 0);
   const averageWears = totalItems > 0 ? totalWears / totalItems : 0;

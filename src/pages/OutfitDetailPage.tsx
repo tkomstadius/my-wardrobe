@@ -1,129 +1,131 @@
 import { useState } from 'react';
-import { IoPencilOutline, IoTrashOutline } from 'react-icons/io5';
-import { type LoaderFunctionArgs, useLoaderData, useNavigate } from 'react-router';
-import { BackLink } from '../components/common/BackLink';
-import { DeleteConfirmDialog } from '../components/common/DeleteConfirmDialog';
-import { RATING_OPTIONS } from '../components/common/form/constants';
-import { ItemCard } from '../components/common/ItemCard';
-import { Button } from '../components/common/ui/Button';
-import { Flex } from '../components/common/ui/Flex';
-import { Heading } from '../components/common/ui/Heading';
-import { Text } from '../components/common/ui/Text';
-import { formatDate } from '../utils/dateFormatter';
-import { getOutfitById, loadItems, removeOutfit } from '../utils/storageCommands';
+import { LuCheck, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { type LoaderFunctionArgs, useLoaderData, useNavigate, useRevalidator } from 'react-router';
+import { ItemGrid, ItemTile } from '../components/items/ItemTile';
+import { Collage } from '../components/outfits/OutfitCard';
+import styles from '../components/outfits/outfits.module.css';
+import { Button, Chip, EmptyState, Header, IconLink, ui } from '../components/ui';
+import { ConfirmSheet } from '../components/ui/Sheet';
+import type { OutfitRating } from '../types/outfit';
+import { formatDateDisplay } from '../utils/dateFormatter';
+import { logWears } from '../utils/logWears';
+import { outfitTitle, RATINGS } from '../utils/outfitText';
+import { getOutfitById, loadItems, removeOutfit, updateOutfit } from '../utils/storageCommands';
 import { showError } from '../utils/toast';
-import styles from './OutfitDetailPage.module.css';
+import { isWornToday } from '../utils/wardrobeFilters';
 
 export async function loader({ params }: LoaderFunctionArgs) {
-  const { id } = params;
-  if (!id) {
-    return { outfit: null, outfitItems: [] };
-  }
-
-  const [outfit, items] = await Promise.all([getOutfitById(id), loadItems(true)]);
-
-  if (!outfit) {
-    return { outfit: null, outfitItems: [] };
-  }
-
-  const outfitItems = items.filter((item) => outfit.itemIds.includes(item.id));
-
-  return { outfit, outfitItems };
+  const [outfit, items] = await Promise.all([getOutfitById(params.id ?? ''), loadItems(true)]);
+  return { outfit, items };
 }
 
 export function OutfitDetailPage() {
-  const { outfit, outfitItems } = useLoaderData<typeof loader>();
+  const { outfit, items } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
-
-  const [isDeleting, setIsDeleting] = useState(false);
+  const revalidator = useRevalidator();
+  const [busy, setBusy] = useState(false);
 
   if (!outfit) {
     return (
-      <div className={styles.container}>
-        <div className={styles.notFound}>
-          <Heading size="5">Outfit not found</Heading>
-          <BackLink to="/outfits" />
-        </div>
+      <div className={ui.page}>
+        <Header title="Not found" back="/outfits" />
+        <EmptyState title="Outfit not found" />
       </div>
     );
   }
 
-  const handleDelete = async () => {
-    setIsDeleting(true);
+  const pieces = items.filter((item) => outfit.itemIds.includes(item.id));
+  const wearable = pieces.filter((item) => !item.archivedAt && !isWornToday(item));
+
+  const rate = async (rating: OutfitRating) => {
+    try {
+      await updateOutfit(outfit.id, { rating });
+      revalidator.revalidate();
+    } catch (error) {
+      console.error('Failed to rate outfit:', error);
+      showError('Could not save the rating. Please try again.');
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
     try {
       await removeOutfit(outfit.id);
       navigate('/outfits', { replace: true });
     } catch (error) {
       console.error('Failed to delete outfit:', error);
       showError('Could not delete outfit. Please try again.');
-      setIsDeleting(false);
+      setBusy(false);
     }
   };
 
   return (
-    <>
-      <div className={styles.header}>
-        <BackLink to="/outfits" />
+    <div className={ui.page}>
+      <Header
+        title={outfitTitle(outfit)}
+        subtitle={formatDateDisplay(outfit.createdAt)}
+        back="/outfits"
+        actions={
+          <IconLink to={`/edit-outfit/${outfit.id}`} label="Edit outfit">
+            <LuPencil />
+          </IconLink>
+        }
+      />
+
+      {outfit.photo ? (
+        <img className={styles.hero} src={outfit.photo} alt="Outfit" />
+      ) : (
+        <Collage outfit={outfit} items={items} />
+      )}
+
+      {/* The header clips long text, so repeat a long note in full */}
+      {outfit.notes && (outfit.notes !== outfitTitle(outfit) || outfit.notes.length > 30) && (
+        <p>{outfit.notes}</p>
+      )}
+
+      <div className={ui.chips}>
+        {RATINGS.map((r) => (
+          <Chip key={r.value} pressed={outfit.rating === r.value} onClick={() => rate(r.value)}>
+            {r.emoji} {r.label}
+          </Chip>
+        ))}
       </div>
 
-      <Flex direction="column" gap="3">
-        {outfit.photo && (
-          <div className={styles.outfitPhoto}>
-            <img src={outfit.photo} alt="Outfit" />
-          </div>
-        )}
+      <h2>
+        {pieces.length} {pieces.length === 1 ? 'item' : 'items'}
+      </h2>
+      <ItemGrid>
+        {pieces.map((item) => (
+          <ItemTile key={item.id} item={item} flag={item.archivedAt ? 'Archived' : undefined} />
+        ))}
+      </ItemGrid>
 
-        <Flex justify="between" gap="1" align="center">
-          <Text size="4" weight="bold" color="blue">
-            {RATING_OPTIONS.find((rating) => rating.value === outfit.rating)?.emoji}
-          </Text>
-          <Text size="3" weight="bold">
-            {formatDate(outfit.createdAt)}
-          </Text>
-        </Flex>
-
-        {outfit.notes && <Text size="2">{outfit.notes}</Text>}
-
-        <div className={styles.divider} />
-
-        <section className={styles.itemsSection}>
-          <Heading size="4">{`${outfitItems.length} items in this outfit`}</Heading>
-
-          {outfitItems.length === 0 ? (
-            <div className={styles.emptyState}>
-              <Text color="gray">No items found in this outfit</Text>
-            </div>
-          ) : (
-            <div className={styles.itemsGrid}>
-              {outfitItems.map((item) => (
-                <ItemCard key={item.id} item={item} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className={styles.bottomActions}>
-          <DeleteConfirmDialog
-            title="Delete Outfit"
-            description="Are you sure you want to delete this outfit? This action cannot be undone."
-            onConfirm={handleDelete}
-            isDeleting={isDeleting}
-            confirmText="Delete Outfit"
-            triggerButton={
-              <Button variant="destructive" className={styles.deleteButton}>
-                <IoTrashOutline /> Delete
-              </Button>
-            }
-          />
-
-          <Button
-            onClick={() => navigate(`/edit-outfit/${outfit.id}`)}
-            className={styles.editButton}
-          >
-            <IoPencilOutline /> Edit Outfit
+      <ConfirmSheet
+        title="Delete outfit"
+        description="This deletes the outfit. Your items are not affected."
+        confirmLabel="Delete outfit"
+        busy={busy}
+        onConfirm={remove}
+        trigger={
+          <Button variant="danger">
+            <LuTrash2 /> Delete
           </Button>
-        </section>
-      </Flex>
-    </>
+        }
+      />
+
+      <div className={ui.stickyBar}>
+        <Button
+          disabled={busy || wearable.length === 0}
+          onClick={async () => {
+            setBusy(true);
+            await logWears(wearable, () => revalidator.revalidate());
+            setBusy(false);
+          }}
+        >
+          <LuCheck />
+          {wearable.length === 0 ? 'Worn today' : 'Wear this today'}
+        </Button>
+      </div>
+    </div>
   );
 }

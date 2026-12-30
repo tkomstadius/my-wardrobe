@@ -1,111 +1,99 @@
-import { useState } from 'react';
-import { IoOptionsOutline } from 'react-icons/io5';
-import { Link, useLoaderData } from 'react-router';
-import { Fab } from '../components/common/Fab';
-import { RATING_OPTIONS } from '../components/common/form/constants';
-import { Flex } from '../components/common/ui/Flex';
-import { Heading } from '../components/common/ui/Heading';
-import { Select } from '../components/common/ui/Select';
-import { Text } from '../components/common/ui/Text';
-import type { Outfit } from '../types/outfit';
-import { loadOutfits } from '../utils/storageCommands';
-import styles from './OutfitsPage.module.css';
+import { LuPlus } from 'react-icons/lu';
+import { useLoaderData, useSearchParams } from 'react-router';
+import { OutfitCard, OutfitGrid } from '../components/outfits/OutfitCard';
+import { Button, ButtonLink, Chip, EmptyState, Header, IconLink, ui } from '../components/ui';
+import { getSeason } from '../utils/statsCalculations';
+import { loadItems, loadOutfits } from '../utils/storageCommands';
 
-type SortOption = 'date' | 'score';
-
-const getSortedOutfits = (outfits: Outfit[], sortBy: SortOption) => {
-  return [...outfits].sort((a, b) => {
-    if (sortBy === 'score') {
-      // Sort by rating (1 > 0 > -1), then by date if no rating
-      const ratingA = a.rating ?? -2; // -2 is lower than -1, so unrated items sort last
-      const ratingB = b.rating ?? -2;
-      if (ratingB !== ratingA) {
-        return ratingB - ratingA;
-      }
-      // If ratings are equal, sort by date
-      return b.createdAt.getTime() - a.createdAt.getTime();
-    } else {
-      // Sort by date (newest first)
-      return b.createdAt.getTime() - a.createdAt.getTime();
-    }
-  });
-};
+const FILTERS = {
+  all: 'All',
+  loved: 'Loved',
+  season: 'This season',
+  unrated: 'Unrated',
+} as const;
+type Filter = keyof typeof FILTERS;
 
 export async function loader() {
-  const outfits = await loadOutfits();
-  return { outfits };
+  const [outfits, items] = await Promise.all([loadOutfits(), loadItems(true)]);
+  return { outfits, items };
 }
 
 export function OutfitsPage() {
-  const { outfits } = useLoaderData<typeof loader>();
-  const [sortBy, setSortBy] = useState<SortOption>('date');
+  const { outfits, items } = useLoaderData<typeof loader>();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('filter') as Filter;
+  const filter: Filter = requested in FILTERS ? requested : 'all';
+  const byRating = params.get('sort') === 'rating';
 
-  const sortedOutfits = getSortedOutfits(outfits, sortBy);
+  const set = (key: string, value: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+
+  const season = getSeason(new Date());
+  const shown = outfits
+    .filter((o) => {
+      if (filter === 'loved') return o.rating === 1;
+      if (filter === 'unrated') return o.rating === undefined;
+      if (filter === 'season') return getSeason(o.createdAt) === season;
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        (byRating ? (b.rating ?? -2) - (a.rating ?? -2) : 0) ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+    );
 
   return (
-    <>
-      <div className={styles.header}>
-        <Heading size="6">My Outfits</Heading>
-        {sortedOutfits.length > 0 && (
-          <Select.Root value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-            <Select.Trigger className={styles.sortTrigger} />
-            <Select.Content>
-              <Select.Item value="date">Date (Newest)</Select.Item>
-              <Select.Item value="score">Score (Highest)</Select.Item>
-            </Select.Content>
-          </Select.Root>
-        )}
-      </div>
+    <div className={ui.page}>
+      <Header
+        title="Outfits"
+        actions={
+          <IconLink to="/create-outfit" label="New outfit">
+            <LuPlus />
+          </IconLink>
+        }
+      />
 
-      {sortedOutfits.length === 0 ? (
-        <Flex
-          direction="column"
-          align="center"
-          justify="center"
-          gap="2"
-          className={styles.emptyState}
-        >
-          <IoOptionsOutline className={styles.emptyIcon} />
-          <Heading size="4">No outfits yet</Heading>
-          <Text color="gray">Create outfit combinations for inspiration and planning</Text>
-        </Flex>
+      {outfits.length === 0 ? (
+        <EmptyState title="No outfits yet">
+          <p>Put a few pieces together for a day you'd like to repeat.</p>
+          <ButtonLink to="/create-outfit">Create an outfit</ButtonLink>
+        </EmptyState>
       ) : (
-        <div className={styles.outfitsGrid}>
-          {sortedOutfits.map((outfit) => (
-            <Link key={outfit.id} to={`/outfit/${outfit.id}`} className={styles.outfitCard}>
-              <div className={styles.outfitImage}>
-                {outfit.photo ? (
-                  <img src={outfit.photo} alt="Outfit" />
-                ) : (
-                  <div className={styles.noImage}>
-                    <IoOptionsOutline size={32} />
-                  </div>
-                )}
-              </div>
-
-              <Flex direction="column" gap="1">
-                <Flex justify="between">
-                  {outfit.rating != null && (
-                    <p>{RATING_OPTIONS.find((rating) => rating.value === outfit.rating)?.emoji}</p>
-                  )}
-                  <p>
-                    {outfit.itemIds.length} {outfit.itemIds.length === 1 ? 'item' : 'items'}
-                  </p>
-                </Flex>
-                {outfit.notes && (
-                  <p className={styles.outfitNotes}>
-                    {outfit.notes.length > 40
-                      ? `${outfit.notes.substring(0, 40)}...`
-                      : outfit.notes}
-                  </p>
-                )}
-              </Flex>
-            </Link>
-          ))}
-        </div>
+        <>
+          <div className={ui.chipRow}>
+            {(Object.keys(FILTERS) as Filter[]).map((key) => (
+              <Chip
+                key={key}
+                pressed={filter === key}
+                onClick={() => set('filter', key === 'all' ? null : key)}
+              >
+                {FILTERS[key]}
+              </Chip>
+            ))}
+          </div>
+          <Button
+            variant="ghost"
+            className={ui.textButton}
+            onClick={() => set('sort', byRating ? null : 'rating')}
+          >
+            {shown.length} {shown.length === 1 ? 'outfit' : 'outfits'} ·{' '}
+            {byRating ? 'Best rated first' : 'Newest first'}
+          </Button>
+          {shown.length === 0 ? (
+            <EmptyState title="Nothing matches" />
+          ) : (
+            <OutfitGrid>
+              {shown.map((outfit) => (
+                <OutfitCard key={outfit.id} outfit={outfit} items={items} />
+              ))}
+            </OutfitGrid>
+          )}
+        </>
       )}
-
-      <Fab path="/create-outfit" />
-    </>
+    </div>
   );
 }

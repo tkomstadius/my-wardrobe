@@ -1,130 +1,30 @@
-import { useEffect, useState } from 'react';
-import {
-  IoArchiveOutline,
-  IoBarChartOutline,
-  IoCalendarOutline,
-  IoEllipsisHorizontalOutline,
-  IoHomeOutline,
-  IoHourglassOutline,
-  IoLayersOutline,
-  IoOptionsOutline,
-  IoSettingsOutline,
-} from 'react-icons/io5';
+import { LuChartColumn, LuLayers, LuShirt, LuSun } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import styles from './BottomNav.module.css';
 
+const TABS = [
+  { to: '/', label: 'Today', Icon: LuSun, match: /^\/($|calendar|settings)/ },
+  { to: '/items', label: 'Items', Icon: LuShirt, match: /^\/(items|item|add-item|edit-item)/ },
+  { to: '/outfits', label: 'Outfits', Icon: LuLayers, match: /outfit/ },
+  { to: '/stats', label: 'Stats', Icon: LuChartColumn, match: /^\/stats/ },
+];
+
 export function BottomNav() {
-  const location = useLocation();
-  const currentPath = location.pathname;
-  const [showMore, setShowMore] = useState(false);
-
-  const isOnItemsOrCategoryPage =
-    (currentPath === '/items' || currentPath.startsWith('/items/')) &&
-    currentPath !== '/items/archived';
-  const isOnMoreSection = ['/calendar', '/neglected', '/items/archived', '/settings'].includes(
-    currentPath,
-  );
-
-  // Close menu on navigation
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a closure dep
-  useEffect(() => {
-    setShowMore(false);
-  }, [location.pathname]);
+  const { pathname } = useLocation();
 
   return (
-    <>
-      {showMore && (
-        <div
-          className={styles.menuBackdrop}
-          onClick={() => setShowMore(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {showMore && (
-        <div className={styles.moreMenu} role="menu">
-          <Link
-            to="/calendar"
-            className={styles.moreMenuItem}
-            role="menuitem"
-            onClick={() => setShowMore(false)}
-          >
-            <IoCalendarOutline className={styles.moreMenuIcon} />
-            <span className={styles.moreMenuLabel}>Calendar</span>
-          </Link>
-          <Link
-            to="/neglected"
-            className={styles.moreMenuItem}
-            role="menuitem"
-            onClick={() => setShowMore(false)}
-          >
-            <IoHourglassOutline className={styles.moreMenuIcon} />
-            <span className={styles.moreMenuLabel}>Neglected Items</span>
-          </Link>
-          <Link
-            to="/items/archived"
-            className={styles.moreMenuItem}
-            role="menuitem"
-            onClick={() => setShowMore(false)}
-          >
-            <IoLayersOutline className={styles.moreMenuIcon} />
-            <span className={styles.moreMenuLabel}>Archived Items</span>
-          </Link>
-          <Link
-            to="/settings"
-            className={styles.moreMenuItem}
-            role="menuitem"
-            onClick={() => setShowMore(false)}
-          >
-            <IoSettingsOutline className={styles.moreMenuIcon} />
-            <span className={styles.moreMenuLabel}>Settings</span>
-          </Link>
-        </div>
-      )}
-
-      <nav className={styles.bottomNav}>
-        <Link to="/" className={`${styles.navItem} ${currentPath === '/' ? styles.active : ''}`}>
-          <IoHomeOutline className={styles.icon} />
-          <span className={styles.label}>Home</span>
-        </Link>
-
+    <nav className={styles.nav}>
+      {TABS.map(({ to, label, Icon, match }) => (
         <Link
-          to="/items"
-          className={`${styles.navItem} ${isOnItemsOrCategoryPage ? styles.active : ''}`}
+          key={to}
+          to={to}
+          className={styles.tab}
+          aria-current={match.test(pathname) ? 'page' : undefined}
         >
-          <IoArchiveOutline className={styles.icon} />
-          <span className={styles.label}>Items</span>
+          <Icon />
+          {label}
         </Link>
-
-        <Link
-          to="/outfits"
-          className={`${styles.navItem} ${
-            currentPath.startsWith('/outfits') || currentPath === '/create-outfit'
-              ? styles.active
-              : ''
-          }`}
-        >
-          <IoOptionsOutline className={styles.icon} />
-          <span className={styles.label}>Outfits</span>
-        </Link>
-
-        <Link
-          to="/stats"
-          className={`${styles.navItem} ${currentPath === '/stats' ? styles.active : ''}`}
-        >
-          <IoBarChartOutline className={styles.icon} />
-          <span className={styles.label}>Stats</span>
-        </Link>
-
-        <button
-          type="button"
-          className={`${styles.navItem} ${isOnMoreSection || showMore ? styles.active : ''}`}
-          onClick={() => setShowMore((prev) => !prev)}
-        >
-          <IoEllipsisHorizontalOutline className={styles.icon} />
-          <span className={styles.label}>More</span>
-        </button>
-      </nav>
-    </>
+      ))}
+    </nav>
   );
 }

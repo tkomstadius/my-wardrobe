@@ -1,294 +1,115 @@
-.container {
-  max-width: 800px;
-  margin: 0 auto;
-  min-height: 100vh;
+.photo {
+  position: relative;
+  border-radius: var(--radius-lg);
+  background: var(--photo);
 }
 
-.notFound {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-16) var(--space-5);
-  text-align: center;
-  gap: var(--space-4);
-}
-
-.imageContainer {
-  margin-top: var(--space-4);
-}
-
-.imageSection {
+.photo img {
   width: 100%;
-  max-width: 500px;
-  margin: 0 auto;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background-color: var(--color-surface-raised);
-  overflow: hidden;
-}
-
-.imageSection img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.category {
-  text-transform: capitalize;
-}
-
-.divider {
-  border-bottom: 1px solid var(--color-border);
-  margin: var(--space-4) 0;
-}
-
-.rating {
-  margin: 0 0 0 auto;
-}
-
-.category {
-  font-weight: var(--weight-medium);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.description {
-  line-height: 1.6;
-  font-style: italic;
-}
-
-.priceText {
-  color: var(--color-success);
-  font-weight: var(--weight-medium);
-}
-
-.costPerWear {
-  color: var(--color-accent);
-}
-
-.attributes {
-  margin-bottom: var(--space-4);
-}
-
-.datePickerContainer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-/* AI Analysis Section */
-.aiAnalysisSection {
-  padding: var(--space-5) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.aiDescription {
-  display: block;
-  line-height: 1.6;
-  margin-bottom: var(--space-3);
-}
-
-.metadataList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.metadataRow {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.metadataRow:last-child {
-  border-bottom: none;
-}
-
-/* Wear History Section */
-.wearHistorySection {
-  padding: var(--space-5) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.sectionHeading {
-  margin-bottom: var(--space-4);
-}
-
-.wearHistoryList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.wearHistoryItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  transition: all 0.2s ease;
-}
-
-@media (hover: hover) {
-  .wearHistoryItem:hover {
-    background: var(--color-surface-raised);
-  }
-}
-
-.wearDate {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.showMoreContainer {
-  margin-top: var(--space-3);
-  display: flex;
-  justify-content: center;
-}
-
-/* Outfit Membership Section */
-.outfitSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.outfitHeading {
-  margin: 0;
-  color: var(--color-text);
-}
-
-.outfitGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-4);
-}
-
-.outfitCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  text-decoration: none;
-  color: inherit;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--color-surface);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .outfitCard:hover {
-    opacity: 0.9;
-  }
-}
-
-.outfitCard:active {
-  transform: scale(0.98);
-}
-
-.outfitImage {
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  background: var(--color-surface-hover);
-  border-radius: var(--radius-md);
-}
-
-.outfitPlaceholder {
-  width: 100%;
+  max-height: 55dvh;
   aspect-ratio: 1;
-  background: var(--color-surface-hover);
+  object-fit: contain;
+}
+
+.sticker {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--lime);
+  color: var(--on-color);
+  font-size: 0.75rem;
+}
+
+.stat:nth-child(2) {
+  background: var(--pink);
+}
+
+.stat:nth-child(3) {
+  background: var(--lilac);
+}
+
+.stat strong {
+  font-family: var(--display);
+  font-size: clamp(0.9375rem, 4.4vw, 1.125rem);
+  overflow-wrap: break-word;
+}
+
+.status {
   display: flex;
   align-items: center;
-  justify-content: center;
-}
-
-.outfitInfo {
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.outfitNotes {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Archive Banner */
-.archiveBanner {
-  display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background-color: var(--color-warning-subtle);
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
 }
 
-.archiveBannerInfo {
+.section {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 10px;
 }
 
-.archiveNotes {
-  font-style: italic;
-  margin-top: 2px;
-}
-
-/* Bottom Actions */
-.bottomActions {
+.facts {
   display: flex;
-  gap: var(--space-3);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
+  flex-direction: column;
 }
 
-.editButton {
-  flex: 1;
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
 }
 
-.archiveButton {
-  flex: 1;
+.facts dt {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
-.deleteButton {
-  flex: 1;
+.facts dd {
+  text-align: right;
 }
 
-/* Mobile adjustments */
-@media (max-width: 900px) {
-  .costPerWearCard {
-    padding: var(--space-5);
-  }
-
-  .buttonGroup {
-    flex-direction: column;
-  }
-
-  .wornButton {
-    width: 100%;
-  }
+.wear {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
 }
 
-.removeWearButton {
-  color: var(--color-text-tertiary);
+.wear button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions > * {
+  flex: 1 0 auto;
 }

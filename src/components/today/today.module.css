@@ -1,0 +1,100 @@
+.logged {
+  position: relative;
+  background: var(--pink);
+  color: var(--on-color);
+}
+
+.loggedToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  color: inherit;
+  text-align: left;
+}
+
+.loggedToggle h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loggedToggle svg {
+  flex-shrink: 0;
+}
+
+.sticker {
+  position: absolute;
+  top: -10px;
+  right: 44px;
+}
+
+.thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.thumbs > * {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--photo);
+}
+
+.thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbs button {
+  background: var(--on-color);
+  color: var(--pink);
+  font-size: 1.5rem;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ratings > * {
+  flex: 1 0 auto;
+  justify-content: center;
+}
+
+.ratingCard {
+  background: var(--surface);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ratingPhoto {
+  width: 120px;
+}

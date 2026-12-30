@@ -1,33 +1,24 @@
 import { useState } from 'react';
-import { IoPencilOutline, IoTrashOutline } from 'react-icons/io5';
+import { LuArchive, LuCalendarPlus, LuCheck, LuPencil, LuTrash2, LuX } from 'react-icons/lu';
 import {
-  type ActionFunctionArgs,
-  Link,
   type LoaderFunctionArgs,
   useLoaderData,
   useNavigate,
   useRevalidator,
   useSearchParams,
 } from 'react-router';
-import { ArchiveDialog } from '../components/common/ArchiveDialog';
-import { BackLink } from '../components/common/BackLink';
-import { DeleteConfirmDialog } from '../components/common/DeleteConfirmDialog';
-import { RATING_OPTIONS } from '../components/common/form/constants';
-import { ProcessingStatusBadge } from '../components/common/ProcessingStatusBadge';
-import { Button } from '../components/common/ui/Button';
-import { Flex } from '../components/common/ui/Flex';
-import { Grid } from '../components/common/ui/Grid';
-import { Heading } from '../components/common/ui/Heading';
-import { IconButton } from '../components/common/ui/IconButton';
-import { Text } from '../components/common/ui/Text';
-import { TextField } from '../components/common/ui/TextField';
+import { ItemGrid, ItemTile } from '../components/items/ItemTile';
+import { OutfitCard, OutfitGrid } from '../components/outfits/OutfitCard';
+import { Button, Chip, cx, EmptyState, Field, Header, IconLink, ui } from '../components/ui';
+import { ConfirmSheet, Sheet } from '../components/ui/Sheet';
 import { useProcessingStatus } from '../hooks/useProcessingStatus';
-import type { ArchiveReason } from '../types/wardrobe';
+import type { ArchiveReason, WardrobeItem } from '../types/wardrobe';
 import {
   isProcessingStale,
   triggerEmbeddingRegeneration,
   triggerItemProcessing,
 } from '../utils/aiProcessing';
+import { CATEGORY_TITLES } from '../utils/categories';
 import {
   formatDate,
   formatDateDisplay,
@@ -35,192 +26,373 @@ import {
   formatLastWorn,
   normalizeToNoon,
 } from '../utils/dateFormatter';
+import { costPerWear, itemSticker, itemTitle } from '../utils/itemText';
+import { logWears } from '../utils/logWears';
+import { RATINGS } from '../utils/outfitText';
 import {
   archiveItem,
-  getItemById,
   getItemStoragePath,
   getOutfitsWithItemId,
-  incrementWearCount,
+  loadItems,
   logWearOnDate,
   removeItem,
   removeWearByDate,
   unarchiveItem,
 } from '../utils/storageCommands';
 import { showError, showToast } from '../utils/toast';
-import { getItemLabel } from '../utils/wardrobeFilters';
+import { isWornToday } from '../utils/wardrobeFilters';
 import styles from './ItemDetailPage.module.css';
 
+const REASONS: Record<ArchiveReason, string> = {
+  donated: 'Donated',
+  sold: 'Sold',
+  thrown_away: 'Thrown away',
+};
+
 export async function loader({ params }: LoaderFunctionArgs) {
-  const { id } = params;
-
-  if (!id) {
-    return { item: null, outfits: [] };
-  }
-
-  const [item, outfits] = await Promise.all([getItemById(id), getOutfitsWithItemId(id)]);
-
-  return { item, outfits };
+  const [items, outfits] = await Promise.all([
+    loadItems(true),
+    getOutfitsWithItemId(params.id ?? ''),
+  ]);
+  return { items, outfits, item: items.find((i) => i.id === params.id) ?? null };
 }
 
-export async function clientAction({ request }: ActionFunctionArgs) {
-  const formData = await request.formData();
-  const intent = formData.get('intent') as string;
-
-  if (intent === 'delete') {
-    return { error: 'Item ID is required' };
-  }
-
-  return { success: true };
-}
-
-// TODO maybe handle delete differently using a form action instead
-// TODO add outfits it is included in
-
-function formatMetadataKey(key: string): string {
+const sentence = (key: string) => {
   const spaced = key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-function formatMetadataValue(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  return JSON.stringify(value);
-}
+};
 
 export function ItemDetailPage() {
+  const { item, items, outfits } = useLoaderData<typeof loader>();
+  if (!item) {
+    return (
+      <div className={ui.page}>
+        <Header title="Not found" back="/items" />
+        <EmptyState title="Item not found" />
+      </div>
+    );
+  }
+  // Keyed so state like "show all wears" doesn't carry over between items
+  return <ItemDetail key={item.id} item={item} items={items} outfits={outfits} />;
+}
+
+function ItemDetail({
+  item,
+  items,
+  outfits,
+}: {
+  item: WardrobeItem;
+  items: WardrobeItem[];
+  outfits: Awaited<ReturnType<typeof getOutfitsWithItemId>>;
+}) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
-  const { item, outfits: outfitsWithItem } = useLoaderData<typeof loader>();
+  const revalidate = () => revalidator.revalidate();
   const [searchParams] = useSearchParams();
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isArchiving, setIsArchiving] = useState(false);
-  const [isUnarchiving, setIsUnarchiving] = useState(false);
-  const [deletingWearIndex, setDeletingWearIndex] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const [showAllWears, setShowAllWears] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [selectedDate, setSelectedDate] = useState('');
-  const [newWearCount, setNewWearCount] = useState<number>();
-  // Forced true by the Retry button below, or by arriving here right after creating an item
-  // (AddItemPage redirects with ?justAdded=true) or editing its photo (EditItemPage redirects
-  // with ?reprocessing=true) — all three cases mean processing was just (re)triggered but the
-  // item's loaded status may still show a stale/not-yet-updated value.
-  const [forceWatchProcessing, setForceWatchProcessing] = useState(
+  // Forced after Retry, or on arrival from adding/editing, where processing was just triggered but
+  // the loaded status may not show it yet.
+  const [forceWatch, setForceWatch] = useState(
     () => searchParams.get('justAdded') === 'true' || searchParams.get('reprocessing') === 'true',
   );
-  const polledStatus = useProcessingStatus(item?.id ?? '', item?.processingStatus, {
-    forceWatch: forceWatchProcessing,
-  });
-  // A run that died mid-way leaves the item 'pending'/'processing' forever — show it as failed so
-  // Retry is offered (the Edge Functions treat such a stale claim as reclaimable).
-  const processingStatus =
-    item && !forceWatchProcessing && isProcessingStale(item) ? 'failed' : polledStatus;
+  const polled = useProcessingStatus(item.id, item.processingStatus, { forceWatch });
+  // A run that died mid-way stays 'pending'/'processing' forever — offer Retry
+  const status = !forceWatch && isProcessingStale(item) ? 'failed' : polled;
 
-  const handleRetryProcessing = async () => {
-    if (!item) return;
-    // item.imageUrl has already been resolved to a signed URL for display — the Edge Function
-    // needs the raw storage path instead.
-    const storagePath = await getItemStoragePath(item.id);
-    if (!storagePath) {
-      console.error(`Cannot retry processing for item ${item.id}: no storage path found`);
-      return;
-    }
-    setForceWatchProcessing(true);
-    // An existing analysis means what failed was re-embedding a manually edited description —
-    // process-item would skip such an item as already processed, so retry that step instead.
+  const retry = async () => {
+    const path = await getItemStoragePath(item.id);
+    if (!path) return showError('Could not retry. The photo is missing.');
+    setForceWatch(true);
+    // With an analysis in place, what failed was re-embedding an edited description
     if (item.description && item.metadata) {
       triggerEmbeddingRegeneration(item.id, item.description);
     } else {
-      triggerItemProcessing(item.id, storagePath);
+      triggerItemProcessing(item.id, path);
     }
   };
 
-  const handleDelete = async () => {
-    if (!item) return;
-
-    setIsDeleting(true);
+  /** Runs a change, reporting failure instead of leaving the button stuck */
+  const run = async (action: () => Promise<void>, failure: string) => {
+    setBusy(true);
     try {
-      await removeItem(item.id);
-      navigate(`/items/${item.category}`, { replace: true });
+      await action();
     } catch (error) {
-      console.error('Failed to delete item:', error);
-      showError('Could not delete item. Please try again.');
-      setIsDeleting(false);
+      console.error(failure, error);
+      showError(failure);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleArchive = async (reason: ArchiveReason, notes: string) => {
-    if (!item) return;
+  const remove = () =>
+    run(async () => {
+      await removeItem(item.id);
+      navigate('/items', { replace: true });
+    }, 'Could not delete item. Please try again.');
 
-    setIsArchiving(true);
-    try {
+  const archive = (reason: ArchiveReason, notes: string) =>
+    run(async () => {
       await archiveItem(item.id, reason, notes || undefined);
-      navigate(`/items/${item.category}`, { replace: true });
+      navigate('/items', { replace: true });
       showToast({
-        title: `Archived ${getItemLabel(item)}`,
+        title: `Archived ${itemTitle(item)}`,
         onUndo: async () => {
           await unarchiveItem(item.id);
-          revalidator.revalidate();
+          revalidate();
         },
       });
-    } catch (error) {
-      console.error('Failed to archive item:', error);
-      showError('Could not archive item. Please try again.');
-      setIsArchiving(false);
-    }
-  };
+    }, 'Could not archive item. Please try again.');
 
-  const handleUnarchive = async () => {
-    if (!item) return;
-
-    setIsUnarchiving(true);
-    try {
-      await unarchiveItem(item.id);
-      revalidator.revalidate();
-    } catch (error) {
-      console.error('Failed to unarchive item:', error);
-      showError('Could not unarchive item. Please try again.');
-    } finally {
-      setIsUnarchiving(false);
-    }
-  };
-
-  const handleMarkAsWorn = async () => {
-    if (!item) return;
-
-    const wornAt = new Date();
-    try {
-      const newCount = await incrementWearCount(item.id, wornAt);
-      setNewWearCount(newCount);
-      revalidator.revalidate();
+  const removeWear = (date: Date) =>
+    run(async () => {
+      await removeWearByDate(item.id, date);
+      revalidate();
       showToast({
-        title: 'Logged as worn today',
+        title: `Removed wear from ${formatDateDisplay(date)}`,
         onUndo: async () => {
-          await removeWearByDate(item.id, wornAt);
-          setNewWearCount(undefined);
-          revalidator.revalidate();
+          await logWearOnDate(item.id, date);
+          revalidate();
         },
       });
-    } catch (error) {
-      console.error('Failed to mark as worn:', error);
-      showError('Could not log wear. Please try again.');
-    }
-  };
+    }, 'Could not remove wear. Please try again.');
 
-  const handleLogWearOnDate = async () => {
-    if (!item || !selectedDate) return;
+  const cpw = costPerWear(item);
+  const sticker = itemSticker(item);
+  const wornToday = isWornToday(item);
+  const wears = [...item.wearHistory].reverse();
+  const rating = RATINGS.find((r) => r.value === item.rating);
 
+  // Items that have shared an outfit with this one
+  const companionIds = new Set(outfits.flatMap((o) => o.itemIds));
+  companionIds.delete(item.id);
+  const companions = items.filter((i) => companionIds.has(i.id) && !i.archivedAt).slice(0, 6);
+
+  const facts: Array<[string, string]> = [
+    ['Category', CATEGORY_TITLES[item.category]],
+    ['Type', item.subCategory ?? ''],
+    ['Brand', item.brand ?? ''],
+    [
+      'Bought',
+      item.purchaseDate
+        ? `${formatDateDisplay(item.purchaseDate)} (${formatItemAge(item.purchaseDate)})`
+        : '',
+    ],
+    ['Price', item.price !== undefined ? `${item.price} kr` : ''],
+    [
+      'Tags',
+      [
+        item.isSecondHand && 'Thrifted',
+        item.isHandmade && 'Handmade',
+        item.isDogCasual && 'Dog casual',
+      ]
+        .filter(Boolean)
+        .join(', '),
+    ],
+    ['Rating', rating ? `${rating.emoji} ${rating.label}` : ''],
+    ['Notes', item.notes ?? ''],
+  ];
+  const metadata = Object.entries(item.metadata ?? {});
+
+  return (
+    <div className={ui.page}>
+      <Header
+        title={itemTitle(item)}
+        back="/items"
+        actions={
+          <IconLink to={`/edit-item/${item.id}`} label="Edit item">
+            <LuPencil />
+          </IconLink>
+        }
+      />
+
+      <div className={styles.photo}>
+        <img src={item.imageUrl} alt={itemTitle(item)} />
+        {sticker && <span className={cx(ui.sticker, styles.sticker)}>{sticker}</span>}
+      </div>
+
+      {(status === 'pending' || status === 'processing' || status === 'failed') && (
+        <div className={styles.status} role="status">
+          {status === 'failed'
+            ? 'Analysis failed'
+            : status === 'pending'
+              ? 'Queued for analysis…'
+              : 'Analyzing…'}
+          {status === 'failed' && (
+            <Button variant="ghost" onClick={retry}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+
+      {item.archivedAt && (
+        <section className={ui.card}>
+          <h2>Archived{item.archiveReason ? ` · ${REASONS[item.archiveReason]}` : ''}</h2>
+          <p className={ui.muted}>
+            {formatDateDisplay(item.archivedAt)}
+            {item.archiveNotes && ` · “${item.archiveNotes}”`}
+          </p>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await unarchiveItem(item.id);
+                revalidate();
+              }, 'Could not unarchive item. Please try again.')
+            }
+          >
+            Unarchive
+          </Button>
+        </section>
+      )}
+
+      <div className={styles.stats}>
+        <div className={styles.stat}>
+          <strong>{item.wearCount}×</strong>worn
+        </div>
+        <div className={styles.stat}>
+          <strong>{cpw === null ? '–' : `${cpw.toFixed(0)} kr`}</strong>per wear
+        </div>
+        <div className={styles.stat}>
+          <strong>{wears.length ? formatLastWorn(item.wearHistory) : 'Never'}</strong>last worn
+        </div>
+      </div>
+
+      {!item.archivedAt && <LogDateSheet itemId={item.id} onLogged={revalidate} />}
+
+      <dl className={styles.facts}>
+        {facts
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
+
+      {companions.length > 0 && (
+        <section className={styles.section}>
+          <h2>Goes with</h2>
+          <ItemGrid>
+            {companions.map((other) => (
+              <ItemTile key={other.id} item={other} />
+            ))}
+          </ItemGrid>
+        </section>
+      )}
+
+      {outfits.length > 0 && (
+        <section className={styles.section}>
+          <h2>
+            In {outfits.length} {outfits.length === 1 ? 'outfit' : 'outfits'}
+          </h2>
+          <OutfitGrid>
+            {outfits.map((outfit) => (
+              <OutfitCard key={outfit.id} outfit={outfit} items={items} />
+            ))}
+          </OutfitGrid>
+        </section>
+      )}
+
+      {(item.description || metadata.length > 0) && (
+        <section className={styles.section}>
+          <h2>AI analysis</h2>
+          {item.description && <p className={ui.muted}>{item.description}</p>}
+          <dl className={styles.facts}>
+            {metadata.map(([key, value]) => (
+              <div key={key}>
+                <dt>{sentence(key)}</dt>
+                <dd>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {wears.length > 0 && (
+        <section className={styles.section}>
+          <h2>Wear history ({wears.length})</h2>
+          <ul>
+            {wears.slice(0, showAllWears ? undefined : 3).map((date, i) => (
+              // Same timestamp can appear twice, so the position is part of the key
+              // biome-ignore lint/suspicious/noArrayIndexKey: dates alone aren't unique
+              <li key={`${date.getTime()}-${i}`} className={styles.wear}>
+                <span>
+                  {formatDateDisplay(date)}{' '}
+                  <span className={ui.muted}>· {formatItemAge(date)}</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => removeWear(date)}
+                  aria-label={`Remove wear from ${formatDateDisplay(date)}`}
+                >
+                  <LuX />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {wears.length > 3 && (
+            <Button variant="ghost" onClick={() => setShowAllWears(!showAllWears)}>
+              {showAllWears ? 'Show less' : `Show all ${wears.length}`}
+            </Button>
+          )}
+        </section>
+      )}
+
+      <div className={styles.actions}>
+        {!item.archivedAt && <ArchiveSheet busy={busy} onConfirm={archive} />}
+        <ConfirmSheet
+          title="Delete item"
+          description="This permanently deletes the item and its history. It cannot be undone."
+          confirmLabel="Delete item"
+          busy={busy}
+          onConfirm={remove}
+          trigger={
+            <Button variant="danger">
+              <LuTrash2 /> Delete
+            </Button>
+          }
+        />
+      </div>
+
+      {!item.archivedAt && (
+        <div className={ui.stickyBar}>
+          <Button
+            disabled={wornToday || busy}
+            onClick={async () => {
+              setBusy(true);
+              await logWears([item], revalidate, 'Logged as worn today');
+              setBusy(false);
+            }}
+          >
+            <LuCheck />
+            {wornToday ? 'Worn today' : 'Wear today'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LogDateSheet({ itemId, onLogged }: { itemId: string; onLogged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+
+  const save = async () => {
     try {
-      const date = normalizeToNoon(selectedDate);
-      await logWearOnDate(item.id, date);
-      setShowDatePicker(false);
-      setSelectedDate('');
-      revalidator.revalidate(); // Reload data to show updated wear history
+      const date = normalizeToNoon(value);
+      await logWearOnDate(itemId, date);
+      setOpen(false);
+      setValue('');
+      onLogged();
       showToast({
         title: `Logged wear on ${formatDateDisplay(date)}`,
         onUndo: async () => {
-          await removeWearByDate(item.id, date);
-          revalidator.revalidate();
+          await removeWearByDate(itemId, date);
+          onLogged();
         },
       });
     } catch (error) {
@@ -229,362 +401,79 @@ export function ItemDetailPage() {
     }
   };
 
-  const handleRemoveWear = async (wearIndex: number) => {
-    if (!item) return;
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      title="Log another day"
+      trigger={
+        <Button variant="secondary">
+          <LuCalendarPlus /> Log another day
+        </Button>
+      }
+      footer={
+        <Button onClick={save} disabled={!value}>
+          Log wear
+        </Button>
+      }
+    >
+      <Field label="Date worn">
+        <input
+          className={ui.input}
+          type="date"
+          value={value}
+          max={formatDate(new Date())}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </Field>
+    </Sheet>
+  );
+}
 
-    const removedDate = item.wearHistory[wearIndex];
-    if (!removedDate) return;
-    setDeletingWearIndex(wearIndex);
-    try {
-      // By date, not index — the index is into this page's possibly-stale copy of the history.
-      await removeWearByDate(item.id, removedDate);
-      // Drop the optimistic count from "Worn Today" so the reloaded count is shown
-      setNewWearCount(undefined);
-      revalidator.revalidate(); // Reload data to show updated wear history
-      showToast({
-        title: `Removed wear from ${formatDateDisplay(removedDate)}`,
-        onUndo: async () => {
-          await logWearOnDate(item.id, new Date(removedDate));
-          revalidator.revalidate();
-        },
-      });
-    } catch (error) {
-      console.error('Failed to remove wear:', error);
-      showError('Could not remove wear. Please try again.');
-    } finally {
-      setDeletingWearIndex(null);
-    }
-  };
-
-  if (!item) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.notFound}>
-          <Heading size="5">Item not found</Heading>
-          <BackLink to={'/items'} />
-        </div>
-      </div>
-    );
-  }
-
-  const costPerWear =
-    item.price !== undefined && item.wearCount > 0 ? item.price / item.wearCount : null;
-
-  const today = new Date();
-  const alreadyWornToday = item.wearHistory.some((date) => {
-    const d = new Date(date);
-    return (
-      d.getFullYear() === today.getFullYear() &&
-      d.getMonth() === today.getMonth() &&
-      d.getDate() === today.getDate()
-    );
-  });
+function ArchiveSheet({
+  busy,
+  onConfirm,
+}: {
+  busy: boolean;
+  onConfirm: (reason: ArchiveReason, notes: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ArchiveReason>('donated');
+  const [notes, setNotes] = useState('');
 
   return (
-    <div className={styles.container}>
-      <Flex gap="2" mb="3">
-        <BackLink to={`/items/${item.category}`} />
-      </Flex>
-
-      <Flex direction="column" gap="3" className={styles.imageContainer}>
-        <div className={styles.imageSection}>
-          <img src={item.imageUrl} alt={item.notes || item.brand || 'Item'} />
-        </div>
-
-        <ProcessingStatusBadge status={processingStatus} onRetry={handleRetryProcessing} />
-
-        {item.archivedAt && (
-          <div className={styles.archiveBanner}>
-            <div className={styles.archiveBannerInfo}>
-              <Text size="2" weight="bold">
-                Archived ·{' '}
-                {item.archiveReason === 'thrown_away'
-                  ? 'Thrown Away'
-                  : item.archiveReason === 'donated'
-                    ? 'Donated'
-                    : item.archiveReason === 'sold'
-                      ? 'Sold'
-                      : ''}
-              </Text>
-              <Text size="1" color="gray">
-                {formatDateDisplay(item.archivedAt)}
-              </Text>
-              {item.archiveNotes && (
-                <Text size="2" color="gray" className={styles.archiveNotes}>
-                  &ldquo;{item.archiveNotes}&rdquo;
-                </Text>
-              )}
-            </div>
-            <Button onClick={handleUnarchive} disabled={isUnarchiving}>
-              {isUnarchiving ? 'Restoring...' : 'Unarchive'}
-            </Button>
-          </div>
-        )}
-
-        <section>
-          <Grid columns="2" gap="3">
-            <Flex direction="column" gap="1">
-              <Text size="1" color="gray" className={styles.category}>
-                {item.category}
-              </Text>
-              {item.subCategory && (
-                <Text size="1" color="gray" className={styles.category}>
-                  {item.subCategory}
-                </Text>
-              )}
-              {item.brand && <Text size="1">{item.brand}</Text>}
-              {item.purchaseDate && (
-                <Text size="1" color="gray">
-                  Purchased {formatDateDisplay(item.purchaseDate)} (
-                  {formatItemAge(item.purchaseDate)})
-                </Text>
-              )}
-              {item.price !== undefined && (
-                <Text size="1" color="gray">
-                  Price: {item.price.toFixed(2)} kr
-                </Text>
-              )}
-            </Flex>
-
-            <Flex direction="column" gap="1">
-              <Text size="2">Worn {newWearCount ?? item.wearCount}×</Text>
-              {item.wearHistory && item.wearHistory.length > 0 && (
-                <Text size="1" color="gray">
-                  Last worn: {formatLastWorn(item.wearHistory)}
-                </Text>
-              )}
-              {costPerWear !== null && (
-                <Text size="2" weight="bold" className={styles.costPerWear}>
-                  {costPerWear?.toFixed(2)} kr/wear
-                </Text>
-              )}
-            </Flex>
-          </Grid>
-
-          <div className={styles.divider} />
-
-          <Flex direction="column" gap="1" mb="3">
-            {item.notes && (
-              <Text size="3" color="gray" className={styles.description}>
-                {item.notes}
-              </Text>
-            )}
-
-            <Flex gap="2" className={styles.attributes}>
-              {item.isSecondHand && <span>♻️</span>}
-              {item.isDogCasual && <span>🐶</span>}
-              {item.isHandmade && <span>🧶</span>}
-              {item.rating !== undefined && (
-                <span className={styles.rating}>
-                  {RATING_OPTIONS.find((r) => r.value === item.rating)?.emoji}
-                </span>
-              )}
-            </Flex>
-          </Flex>
-
-          {!item.archivedAt && (
-            <Flex direction="column" gap="2">
-              {!showDatePicker ? (
-                <Flex gap="2">
-                  <Button
-                    onClick={handleMarkAsWorn}
-                    className={styles.wornButton}
-                    disabled={alreadyWornToday}
-                  >
-                    {alreadyWornToday ? 'Logged Today ✓' : 'Worn Today'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      const dateStr = formatDate(new Date());
-                      setSelectedDate(dateStr);
-                      setShowDatePicker(true);
-                    }}
-                    className={styles.wornButton}
-                  >
-                    Log Past Wear
-                  </Button>
-                </Flex>
-              ) : (
-                <div className={styles.datePickerContainer}>
-                  <Text size="2" weight="medium">
-                    Select the date you wore this item:
-                  </Text>
-                  <TextField.Root size="3">
-                    <TextField.Input
-                      type="date"
-                      value={selectedDate}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                        setSelectedDate(e.target.value)
-                      }
-                      max={formatDate(new Date())}
-                    />
-                  </TextField.Root>
-                  <Flex gap="2" justify="end">
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setShowDatePicker(false);
-                        setSelectedDate('');
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button onClick={handleLogWearOnDate} disabled={!selectedDate}>
-                      Log Wear
-                    </Button>
-                  </Flex>
-                </div>
-              )}
-            </Flex>
-          )}
-        </section>
-
-        {/* AI Analysis */}
-        {(item.description || (item.metadata && Object.keys(item.metadata).length > 0)) && (
-          <section className={styles.aiAnalysisSection}>
-            <Heading size="4" className={styles.sectionHeading}>
-              AI Analysis
-            </Heading>
-            {item.description && (
-              <Text size="2" color="gray" className={styles.aiDescription}>
-                {item.description}
-              </Text>
-            )}
-            {item.metadata && Object.keys(item.metadata).length > 0 && (
-              <div className={styles.metadataList}>
-                {Object.entries(item.metadata).map(([key, value]) => (
-                  <div key={key} className={styles.metadataRow}>
-                    <Text size="1" color="gray">
-                      {formatMetadataKey(key)}
-                    </Text>
-                    <Text size="1">{formatMetadataValue(value)}</Text>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Wear History */}
-        {item.wearHistory && item.wearHistory.length > 0 && (
-          <section className={styles.wearHistorySection}>
-            <Heading size="4" className={styles.sectionHeading}>
-              Wear History ({item.wearHistory.length})
-            </Heading>
-            <div className={styles.wearHistoryList}>
-              {[...item.wearHistory]
-                .reverse()
-                .slice(0, showAllWears ? item.wearHistory.length : 2)
-                .map((date, reverseIndex) => {
-                  const actualIndex = item.wearHistory!.length - 1 - reverseIndex;
-                  return (
-                    <div key={actualIndex} className={styles.wearHistoryItem}>
-                      <div className={styles.wearDate}>
-                        <Text size="2">{formatDateDisplay(date)}</Text>
-                        <Text size="1" color="gray">
-                          {formatItemAge(date)}
-                        </Text>
-                      </div>
-                      {deletingWearIndex === actualIndex ? (
-                        <Text size="1" color="gray">
-                          Removing...
-                        </Text>
-                      ) : (
-                        <IconButton
-                          onClick={() => handleRemoveWear(actualIndex)}
-                          ariaLabel="Remove this wear"
-                          className={styles.removeWearButton}
-                        >
-                          <IoTrashOutline />
-                        </IconButton>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
-            {item.wearHistory.length > 2 && (
-              <div className={styles.showMoreContainer}>
-                <Button onClick={() => setShowAllWears(!showAllWears)}>
-                  {showAllWears ? 'Show Less' : `Show All ${item.wearHistory.length} Wears`}
-                </Button>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Outfit Membership */}
-        {outfitsWithItem.length > 0 && (
-          <section className={styles.outfitSection}>
-            <Heading size="4" className={styles.outfitHeading}>
-              Featured in {outfitsWithItem.length}{' '}
-              {outfitsWithItem.length === 1 ? 'Outfit' : 'Outfits'}
-            </Heading>
-            <div className={styles.outfitGrid}>
-              {outfitsWithItem.map((outfit) => (
-                <Link key={outfit.id} to={`/outfit/${outfit.id}`} className={styles.outfitCard}>
-                  {outfit.photo ? (
-                    <img src={outfit.photo} alt="Outfit" className={styles.outfitImage} />
-                  ) : (
-                    <div className={styles.outfitPlaceholder}>
-                      <Text size="1" color="gray">
-                        No photo
-                      </Text>
-                    </div>
-                  )}
-                  <div className={styles.outfitInfo}>
-                    <Text size="2" weight="medium">
-                      Outfit
-                    </Text>
-                    {outfit.notes && (
-                      <Text size="1" color="gray" className={styles.outfitNotes}>
-                        {outfit.notes}
-                      </Text>
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Edit, Archive and Delete Actions */}
-        <section className={styles.bottomActions}>
-          <DeleteConfirmDialog
-            title="Delete Item"
-            description="Are you sure you want to delete this item? This action cannot be undone."
-            onConfirm={handleDelete}
-            isDeleting={isDeleting}
-            triggerButton={
-              <Button variant="destructive" className={styles.deleteButton}>
-                <IoTrashOutline /> Delete
-              </Button>
-            }
-          />
-
-          {!item.archivedAt && (
-            <ArchiveDialog
-              onConfirm={handleArchive}
-              isArchiving={isArchiving}
-              triggerButton={
-                <Button variant="outline" className={styles.archiveButton}>
-                  Archive
-                </Button>
-              }
-            />
-          )}
-
-          <Button onClick={() => navigate(`/edit-item/${item.id}`)} className={styles.editButton}>
-            <IoPencilOutline /> Edit Item
-          </Button>
-        </section>
-
-        {/* Future: Statistics Section */}
-        {/* <section className={styles.statsSection}>
-          <Heading size="4">Statistics</Heading>
-          // Wear frequency chart, cost per wear over time, etc.
-        </section> */}
-      </Flex>
-    </div>
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      title="Archive item"
+      trigger={
+        <Button variant="secondary">
+          <LuArchive /> Archive
+        </Button>
+      }
+      footer={
+        <Button disabled={busy} onClick={() => onConfirm(reason, notes)}>
+          Archive
+        </Button>
+      }
+    >
+      <p className={ui.muted}>It leaves your wardrobe but keeps its history.</p>
+      <div className={ui.chips}>
+        {(Object.keys(REASONS) as ArchiveReason[]).map((key) => (
+          <Chip key={key} pressed={reason === key} onClick={() => setReason(key)}>
+            {REASONS[key]}
+          </Chip>
+        ))}
+      </div>
+      <Field label="Notes (optional)">
+        <textarea
+          className={ui.input}
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="e.g. sold on Vinted"
+        />
+      </Field>
+    </Sheet>
   );
 }
