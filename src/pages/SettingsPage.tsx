@@ -1,25 +1,36 @@
-import { useLoaderData } from 'react-router-dom';
-import { Text } from '../components/common/ui/Text';
+import { LuArchive, LuLogOut } from 'react-icons/lu';
+import { useLoaderData } from 'react-router';
+import { Button, ButtonLink, Header, ui } from '../components/ui';
+import { useAuth } from '../contexts/AuthContext';
 import { loadItems } from '../utils/storageCommands';
-import styles from './SettingsPage.module.css';
 
 export async function loader() {
-  const items = await loadItems();
-  return { itemCount: items.length };
+  const items = await loadItems(true);
+  const archived = items.filter((item) => item.archivedAt).length;
+  return { active: items.length - archived, archived };
 }
 
 export function SettingsPage() {
-  const { itemCount } = useLoaderData<typeof loader>();
+  const { active, archived } = useLoaderData<typeof loader>();
+  const { user, signOut } = useAuth();
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <h2 className={styles.title}>Settings</h2>
-      </div>
-
-      <Text size="2" color="gray">
-        {itemCount} items in wardrobe
-      </Text>
+    <div className={ui.page}>
+      <Header title="Settings" back="/" />
+      <section className={ui.card}>
+        <p>
+          {active} {active === 1 ? 'item' : 'items'} in your wardrobe, {archived} archived
+        </p>
+        <ButtonLink variant="secondary" to="/items?status=archived">
+          <LuArchive /> See archived items
+        </ButtonLink>
+      </section>
+      <section className={ui.card}>
+        <p className={ui.muted}>Signed in as {user?.email}</p>
+        <Button variant="secondary" onClick={signOut}>
+          <LuLogOut /> Sign out
+        </Button>
+      </section>
     </div>
   );
 }

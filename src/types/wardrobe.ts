@@ -3,21 +3,10 @@ import type { OutfitRating } from './outfit';
 export type ArchiveReason = 'thrown_away' | 'donated' | 'sold';
 
 export type AiProcessingStatus =
-  | 'not_requested'
-  | 'pending'
-  | 'processing'
-  | 'completed'
-  | 'failed';
+  'not_requested' | 'pending' | 'processing' | 'completed' | 'failed';
 
 export type ItemCategory =
-  | 'tops'
-  | 'bottoms'
-  | 'outerwear'
-  | 'accessories'
-  | 'shoes'
-  | 'dresses'
-  | 'bags'
-  | 'jewelry';
+  'tops' | 'bottoms' | 'outerwear' | 'accessories' | 'shoes' | 'dresses' | 'bags' | 'jewelry';
 
 // Subcategory is kept as string for backward compatibility with existing data
 // but should ideally match one of the predefined subcategories for the category
@@ -52,20 +41,3 @@ export type NewWardrobeItem = Omit<
   WardrobeItem,
   'id' | 'createdAt' | 'updatedAt' | 'wearCount' | 'wearHistory'
 >;
-
-export type AddItemFormState = Partial<
-  Omit<NewWardrobeItem, 'imageUrl' | 'price' | 'purchaseDate' | 'initialWearCount'> & {
-    price?: string;
-    purchaseDate?: string;
-    initialWearCount?: string;
-  }
->;
-
-export type EditItemFormState = Omit<
-  NewWardrobeItem,
-  'imageUrl' | 'price' | 'purchaseDate' | 'initialWearCount'
-> & {
-  price?: string;
-  purchaseDate?: string;
-  initialWearCount?: string;
-};

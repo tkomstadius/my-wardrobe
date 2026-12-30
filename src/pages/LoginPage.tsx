@@ -1,10 +1,6 @@
 import { useState } from 'react';
-import { Button } from '../components/common/ui/Button';
-import { Callout } from '../components/common/ui/Callout';
-import { Text } from '../components/common/ui/Text';
-import { TextField } from '../components/common/ui/TextField';
+import { Button, cx, Field, ui } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
-import styles from './LoginPage.module.css';
 
 export function LoginPage() {
   const { sendOtp, verifyOtp } = useAuth();
@@ -64,70 +60,63 @@ export function LoginPage() {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.card}>
-        <h1 className={styles.title}>My Wardrobe</h1>
-        <Text size="2" color="gray" className={styles.subtitle}>
-          Sign in to access your wardrobe
-        </Text>
+    <div className={ui.centered}>
+      <div className={cx(ui.page, ui.narrow)}>
+        <span className={cx(ui.sticker, ui.start)}>Hey there!</span>
+        <h1>My Wardrobe</h1>
 
         {step === 'email' ? (
-          <form onSubmit={handleSendCode} className={styles.form}>
-            <div className={styles.field}>
-              <Text as="label" size="2" weight="bold">
-                Email
-              </Text>
-              <TextField.Root size="3">
-                <TextField.Input
-                  type="email"
-                  name="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </TextField.Root>
-            </div>
-
-            {message && <Callout>{message.text}</Callout>}
-
-            <Button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-              {isSubmitting ? 'Sending...' : 'Send Login Code'}
+          <form onSubmit={handleSendCode} className={ui.page}>
+            <p className={ui.muted}>Sign in to get to your clothes.</p>
+            <Field label="Email">
+              <input
+                className={ui.input}
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            {message?.type === 'error' && (
+              <p className={ui.error} role="alert">
+                {message.text}
+              </p>
+            )}
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Sending…' : 'Send login code'}
             </Button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyCode} className={styles.form}>
-            <Text size="2" color="gray">
-              Enter the 6-digit code sent to <strong>{email}</strong>
-            </Text>
-
-            <div className={styles.field}>
-              <Text as="label" size="2" weight="bold">
-                Code
-              </Text>
-              <TextField.Root size="3">
-                <TextField.Input
-                  type="text"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="123456"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                />
-              </TextField.Root>
-            </div>
-
-            {message && <Callout>{message.text}</Callout>}
-
-            <Button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-              {isSubmitting ? 'Verifying...' : 'Verify Code'}
+          <form onSubmit={handleVerifyCode} className={ui.page}>
+            <p className={ui.muted}>
+              Enter the code we sent to <strong>{email}</strong>
+            </p>
+            <Field label="Code">
+              <input
+                className={ui.input}
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+              />
+            </Field>
+            {message?.type === 'error' && (
+              <p className={ui.error} role="alert">
+                {message.text}
+              </p>
+            )}
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Verifying…' : 'Verify code'}
             </Button>
-
-            <button type="button" className={styles.backLink} onClick={handleBackToEmail}>
+            <Button variant="ghost" onClick={handleBackToEmail}>
               Use a different email
-            </button>
+            </Button>
           </form>
         )}
       </div>

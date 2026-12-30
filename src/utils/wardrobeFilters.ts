@@ -1,6 +1,6 @@
 import { isSameDay } from 'date-fns';
 import type { WardrobeItem } from '../types/wardrobe';
-import { countWearsInRange, getDaysAgo, getLastWornDate } from './dateFormatter';
+import { getDaysAgo, getLastWornDate } from './dateFormatter';
 
 function getItemsWornOnDate(items: WardrobeItem[], targetDate: Date): WardrobeItem[] {
   return items.filter(({ wearHistory }) => {
@@ -26,13 +26,6 @@ export function isWornToday(item: WardrobeItem): boolean {
 }
 
 /**
- * Short human-readable name for an item, e.g. in toasts
- */
-export function getItemLabel(item: WardrobeItem): string {
-  return item.brand || item.subCategory || 'item';
-}
-
-/**
  * Items last worn on or after `since`, most recently worn first
  */
 export function getRecentlyWornItems(items: WardrobeItem[], since: Date): WardrobeItem[] {
@@ -43,23 +36,6 @@ export function getRecentlyWornItems(items: WardrobeItem[], since: Date): Wardro
     )
     .sort((a, b) => new Date(b.lastWorn).getTime() - new Date(a.lastWorn).getTime())
     .map(({ item }) => item);
-}
-
-/**
- * Get items worn in a date range with wear counts
- */
-export function getItemsWornInPeriod(
-  items: WardrobeItem[],
-  startDate: Date,
-  endDate: Date = new Date(),
-): Array<{ item: WardrobeItem; wearCount: number }> {
-  return items
-    .map((item) => ({
-      item,
-      wearCount: countWearsInRange(item.wearHistory, startDate, endDate),
-    }))
-    .filter((entry) => entry.wearCount > 0)
-    .sort((a, b) => b.wearCount - a.wearCount);
 }
 
 /**

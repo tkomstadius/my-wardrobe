@@ -49,3 +49,5 @@ playwright/.cache/
 
 # Claude files
 .claude/
+# Local design mockups
+design/

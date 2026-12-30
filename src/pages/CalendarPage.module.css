@@ -1,11 +1,51 @@
-.container {
+.monthBar {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.header {
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.weekday {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.day {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+
+.day.worn {
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.day.today {
+  box-shadow: inset 0 0 0 2px var(--pink);
+}
+
+.day[aria-pressed="true"] {
+  background: var(--lime);
+  color: var(--on-color);
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }

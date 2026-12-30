@@ -1,72 +1,30 @@
 .layout {
-  min-height: 100vh;
-  background-color: var(--color-bg);
-}
-
-@supports (min-height: 100dvh) {
-  .layout {
-    min-height: 100dvh;
-  }
-}
-
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background-color: var(--color-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  padding: var(--space-4);
-  color: var(--color-text);
-  border-bottom: 1px solid var(--color-border);
-  overflow: hidden;
-}
-
-.progressBar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--color-accent);
-  animation: progress 1.5s ease-in-out infinite;
-}
-
-@keyframes progress {
-  0% {
-    left: 0;
-    width: 0;
-  }
-  50% {
-    left: 0;
-    width: 70%;
-  }
-  100% {
-    left: 100%;
-    width: 0;
-  }
-}
-
-.name {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-
-.weatherPill {
-  background: var(--color-surface-raised);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-}
-
-.weatherText {
-  white-space: nowrap;
+  min-height: 100dvh;
 }
 
 .main {
-  flex: 1;
-  width: 100%;
-  max-width: 768px;
-  margin: 0 auto;
-  padding: var(--space-4);
-  padding-bottom: calc(8rem + env(safe-area-inset-bottom));
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px var(--nav-space);
+}
+
+.progress {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: 3px;
+  background: linear-gradient(90deg, var(--lime), var(--pink), var(--lilac));
+  background-size: 200% 100%;
+  animation: slide 1s linear infinite;
+}
+
+@keyframes slide {
+  to {
+    background-position: -200% 0;
+  }
 }

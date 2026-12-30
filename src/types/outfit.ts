@@ -1,6 +1,6 @@
 export type OutfitRating = 1 | 0 | -1; // 1 = good, 0 = meh, -1 = nope
 
-export interface WeatherInfo {
+interface WeatherInfo {
   actualTemp: string;
   feelsLikeTemp: string;
   precipitation: string;

@@ -102,7 +102,7 @@ async function resolveOutfitPhotoUrls(outfits: Outfit[]): Promise<Outfit[]> {
 
 // ========== Item Storage Functions ==========
 
-export async function saveItems(items: WardrobeItem[]): Promise<void> {
+async function saveItems(items: WardrobeItem[]): Promise<void> {
   const userId = await getCurrentUserId();
   const rows = items.map((item) => ({
     id: item.id,
@@ -237,71 +237,6 @@ export async function getItemById(id: string): Promise<WardrobeItem | null> {
   }
 }
 
-export async function getItemsByIds(ids: string[]): Promise<WardrobeItem[]> {
-  try {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase
-      .from('wardrobe_items')
-      .select(ITEM_COLUMNS)
-      .eq('user_id', userId)
-      .in('id', ids);
-
-    if (error) throw error;
-    if (!data) return [];
-
-    const items = data.map(mapRowToItem);
-    return resolveItemImageUrls(items);
-  } catch (error) {
-    console.error('Failed to load items by ids:', error);
-    return [];
-  }
-}
-
-export async function getItemsByCategory(category: ItemCategory): Promise<WardrobeItem[]> {
-  try {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase
-      .from('wardrobe_items')
-      .select(ITEM_COLUMNS)
-      .eq('user_id', userId)
-      .eq('category', category)
-      .is('archived_at', null);
-
-    if (error) throw error;
-    if (!data) return [];
-
-    const items = data.map(mapRowToItem);
-    return resolveItemImageUrls(items);
-  } catch (error) {
-    console.error('Failed to load items by category:', error);
-    return [];
-  }
-}
-
-export async function getItemCountsByCategory(): Promise<Partial<Record<ItemCategory, number>>> {
-  try {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase
-      .from('wardrobe_items')
-      .select('category')
-      .eq('user_id', userId)
-      .is('archived_at', null);
-
-    if (error) throw error;
-    if (!data) return {};
-
-    const counts: Partial<Record<ItemCategory, number>> = {};
-    for (const row of data) {
-      const cat = row.category as ItemCategory;
-      counts[cat] = (counts[cat] ?? 0) + 1;
-    }
-    return counts;
-  } catch (error) {
-    console.error('Failed to load item counts by category:', error);
-    return {};
-  }
-}
-
 export async function removeItem(id: string): Promise<void> {
   try {
     const userId = await getCurrentUserId();
@@ -374,26 +309,6 @@ export async function unarchiveItem(id: string): Promise<void> {
 
   if (error) {
     throw new Error('Failed to unarchive item.');
-  }
-}
-
-export async function loadArchivedItems(): Promise<WardrobeItem[]> {
-  try {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase
-      .from('wardrobe_items')
-      .select(ITEM_COLUMNS)
-      .eq('user_id', userId)
-      .not('archived_at', 'is', null);
-
-    if (error) throw error;
-    if (!data) return [];
-
-    const items = data.map(mapRowToItem);
-    return resolveItemImageUrls(items);
-  } catch (error) {
-    console.error('Failed to load archived items:', error);
-    return [];
   }
 }
 
@@ -601,30 +516,6 @@ export async function addOutfit(outfit: NewOutfit): Promise<void> {
   }
 }
 
-export async function saveOutfits(outfits: Outfit[]): Promise<void> {
-  const userId = await getCurrentUserId();
-  const rows = outfits.map((outfit) => ({
-    id: outfit.id,
-    photo_url: outfit.photo ?? null,
-    item_ids: outfit.itemIds,
-    notes: outfit.notes ?? null,
-    rating: outfit.rating ?? null,
-    created_at: outfit.createdAt.toISOString(),
-    updated_at: outfit.updatedAt.toISOString(),
-    user_id: userId,
-  }));
-
-  const { error } = await supabase.from('outfits').upsert(rows);
-  if (error) {
-    console.error('Failed to save outfits:', error);
-    throw new Error('Failed to save outfits.');
-  }
-}
-
-export async function saveOutfit(outfit: Outfit): Promise<void> {
-  await saveOutfits([outfit]);
-}
-
 export async function updateOutfit(id: string, updates: Partial<Outfit>): Promise<void> {
   const userId = await getCurrentUserId();
 
@@ -634,8 +525,10 @@ export async function updateOutfit(id: string, updates: Partial<Outfit>): Promis
 
   if (updates.photo !== undefined) updateRow.photo_url = updates.photo;
   if (updates.itemIds !== undefined) updateRow.item_ids = updates.itemIds;
-  if (updates.notes !== undefined) updateRow.notes = updates.notes;
-  if (updates.rating !== undefined) updateRow.rating = updates.rating;
+  // `in` rather than `!== undefined`, so that emptying a note or rating is saved too
+  if ('notes' in updates) updateRow.notes = updates.notes ?? null;
+  if ('rating' in updates) updateRow.rating = updates.rating ?? null;
+  if (updates.createdAt !== undefined) updateRow.created_at = updates.createdAt.toISOString();
 
   const { error } = await supabase
     .from('outfits')

@@ -1,14 +1,14 @@
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
-import { RouteErrorBoundary } from './components/common/ui/RouteErrorBoundary';
-import { Spinner } from './components/common/ui/Spinner';
+import { createBrowserRouter, redirect } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { MainLayout } from './components/layout/MainLayout';
+import { Spinner, ui } from './components/ui';
+import { RouteError } from './components/ui/Errors';
 import { useAuth } from './contexts/AuthContext';
 import {
   AddItemPage,
   clientAction as addItemAction,
   clientLoader as addItemLoader,
 } from './pages/AddItemPage';
-import { ArchivedItemsPage, loader as archivedItemsLoader } from './pages/ArchivedItemsPage';
 import { CalendarPage, loader as calendarLoader } from './pages/CalendarPage';
 import {
   CreateOutfitPage,
@@ -25,41 +25,34 @@ import {
   action as editOutfitAction,
   loader as editOutfitLoader,
 } from './pages/EditOutfitPage';
-import { HomePage, loader as homeLoader } from './pages/HomePage';
-import { ItemCategoryPage, loader as itemCategoryLoader } from './pages/ItemCategoryPage';
 import { ItemDetailPage, loader as itemDetailLoader } from './pages/ItemDetailPage';
+import { ItemsPage, loader as itemsLoader } from './pages/ItemsPage';
 import { LoginPage } from './pages/LoginPage';
-import { NeglectedItemsPage, loader as neglectedItemsLoader } from './pages/NeglectedItemsPage';
 import { OutfitDetailPage, loader as outfitDetailLoader } from './pages/OutfitDetailPage';
 import { OutfitsPage, loader as outfitsLoader } from './pages/OutfitsPage';
 import { SettingsPage, loader as settingsLoader } from './pages/SettingsPage';
 import { StatsPage, loader as statsLoader } from './pages/StatsPage';
+import { TodayPage, loader as todayLoader } from './pages/TodayPage';
 
 const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
-    errorElement: <RouteErrorBoundary />,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: (
+      <div className={ui.centered}>
+        <Spinner />
+      </div>
+    ),
     children: [
-      { index: true, element: <HomePage />, loader: homeLoader },
-      {
-        path: 'add-item',
-        element: <AddItemPage />,
-        loader: addItemLoader,
-        action: addItemAction,
-      },
-      { path: 'items', element: <Navigate to="/items/tops" replace /> },
-      { path: 'items/archived', element: <ArchivedItemsPage />, loader: archivedItemsLoader },
-      {
-        path: 'items/:category',
-        element: <ItemCategoryPage />,
-        loader: itemCategoryLoader,
-      },
-      {
-        path: 'item/:id',
-        element: <ItemDetailPage />,
-        loader: itemDetailLoader,
-      },
+      { index: true, element: <TodayPage />, loader: todayLoader },
+      { path: 'add-item', element: <AddItemPage />, loader: addItemLoader, action: addItemAction },
+      { path: 'items', element: <ItemsPage />, loader: itemsLoader },
+      // Former pages of their own, now filters on the items page
+      { path: 'items/archived', loader: () => redirect('/items?status=archived') },
+      { path: 'neglected', loader: () => redirect('/items?wear=neglected&sort=least') },
+      { path: 'items/:category', element: <ItemsPage />, loader: itemsLoader },
+      { path: 'item/:id', element: <ItemDetailPage />, loader: itemDetailLoader },
       {
         path: 'edit-item/:id',
         element: <EditItemPage />,
@@ -73,11 +66,7 @@ const router = createBrowserRouter([
         loader: createOutfitLoader,
         action: createOutfitAction,
       },
-      {
-        path: 'outfit/:id',
-        element: <OutfitDetailPage />,
-        loader: outfitDetailLoader,
-      },
+      { path: 'outfit/:id', element: <OutfitDetailPage />, loader: outfitDetailLoader },
       {
         path: 'edit-outfit/:id',
         element: <EditOutfitPage />,
@@ -86,7 +75,6 @@ const router = createBrowserRouter([
       },
       { path: 'stats', element: <StatsPage />, loader: statsLoader },
       { path: 'calendar', element: <CalendarPage />, loader: calendarLoader },
-      { path: 'neglected', element: <NeglectedItemsPage />, loader: neglectedItemsLoader },
       { path: 'settings', element: <SettingsPage />, loader: settingsLoader },
     ],
   },
@@ -97,25 +85,13 @@ function App() {
 
   if (isLoading) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '100vh',
-          backgroundColor: 'var(--color-bg)',
-        }}
-      >
-        <Spinner size="4" />
+      <div className={ui.centered}>
+        <Spinner />
       </div>
     );
   }
 
-  if (!isAuthenticated) {
-    return <LoginPage />;
-  }
-
-  return <RouterProvider router={router} />;
+  return isAuthenticated ? <RouterProvider router={router} /> : <LoginPage />;
 }
 
 export default App;

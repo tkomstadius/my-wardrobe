@@ -126,7 +126,7 @@ Schema defined in `src/db/schema.ts` (Drizzle). Runtime queries use Supabase JS 
 
 ### AI Processing (Edge Functions)
 
-Two deployed Supabase Edge Functions (Deno). Redeploy after changes:
+Three Supabase Edge Functions (Deno). Redeploy after changes:
 `supabase functions deploy <name>` (requires `supabase link` — see project ref in
 `supabase/config.toml`).
 
@@ -191,7 +191,14 @@ process-item's `embeddingGenerationService.ts`, `persistenceService.ts`, and
 duplicating them — this function is orchestration only, same principle as process-item's
 `index.ts`. Invoked with `POST { itemId, description }`, same auth model as process-item.
 
-Both excluded from Biome (`!supabase/functions` in `biome.json`) — Deno code, different runtime
+#### `supabase/functions/suggest-outfit/`
+
+Suggests an outfit from the caller's own items: `services/` gathers candidates, asks OpenAI to
+compose one and validates the result. Stateless (nothing is persisted), same auth model as above.
+Invoked with `POST { weather, mood, excludeItemIds, avoidItemIds }` via
+`utils/outfitAiSuggestion.ts`.
+
+All excluded from Biome (`!supabase/functions` in `biome.json`) — Deno code, different runtime
 and style conventions than the rest of the app (npm: specifiers, `Deno.serve`, no Vite/tsc
 coverage).
 
@@ -212,19 +219,17 @@ coverage).
   since a new photo needs fresh analysis regardless); else if only the description text changed,
   calls `triggerEmbeddingRegeneration` instead (metadata-only edits trigger nothing — metadata
   doesn't feed the embedding). Either case redirects with `?reprocessing=true` for the same
-  force-watch. `ItemCategoryPage`/`ItemCard` don't force-watch — a card just shows a badge if an
-  item's actual status happens to be non-terminal when rendered.
-- `ItemCard` and `ItemDetailPage` render `ProcessingStatusBadge` (hidden for
-  `not_requested`/`completed`); `ItemDetailPage` also offers a Retry button on `failed`, and
-  on a stale `pending`/`processing` (`isProcessingStale` in `utils/aiProcessing.ts`, mirroring the
-  Edge Functions' 5-minute threshold — shown as `failed`). Retry re-invokes
-  `triggerEmbeddingRegeneration` if the item already has a description + metadata (what failed
-  was re-embedding an edited description; process-item would skip it as already processed), else
-  `triggerItemProcessing`.
+  force-watch. Item tiles don't poll; they only flag `failed` as loaded.
+- `ItemDetailPage` shows the processing status (hidden for `not_requested`/`completed`) and a Retry
+  button on `failed`, and on a stale `pending`/`processing` (`isProcessingStale` in
+  `utils/aiProcessing.ts`, mirroring the Edge Functions' 5-minute threshold — shown as `failed`).
+  Item tiles only flag `failed`. Retry re-invokes `triggerEmbeddingRegeneration` if the item already
+  has a description + metadata (what failed was re-embedding an edited description; process-item
+  would skip it as already processed), else `triggerItemProcessing`.
 - `ItemDetailPage` renders a read-only "AI Analysis" section showing `description` and a generic
   key/value list of `metadata` (not hardcoded to specific keys, so it won't need changes when a
   provider returns different attributes). Hidden when both are empty.
-- `EditItemPage` has a separate, *editable* "AI Analysis" fieldset (description textarea +
+- `EditItemPage` has a separate, *editable*, collapsed "AI analysis" section (description textarea +
   category/color/pattern/material inputs, matching metadataGenerationService.ts's schema) so a
   wrong AI result can be manually corrected — see the description-change → regenerate-embedding
   wiring above.
@@ -252,21 +257,34 @@ coverage).
 ### Key Directories
 
 - `src/pages/` — route-level page components (one per route)
-- `src/components/common/ui/` — Base UI wrapper components (Button, Card, Dialog, etc.)
-- `src/components/common/form/` — form field components (TextInput, SelectInput, etc.)
+- `src/components/ui/` — the app's own primitives (buttons, chips, header, bottom `Sheet`, toast)
+- `src/components/items/` — `ItemTile`, `ItemBrowser` (the shared search/category/filter control),
+  `ItemForm`, `ImagePicker`
+- `src/components/outfits/` — outfit card/collage, `OutfitBuilder`, `SuggestionSheet`
+- `src/components/today/` — `WearLogger`
 - `src/components/layout/` — MainLayout with BottomNav
-- `src/utils/` — business logic, DB access, categories, stats calculations
+- `src/utils/` — business logic, DB access, categories, filters, stats calculations
 - `src/db/` — Drizzle schema (used for migrations only)
 - `src/contexts/` — AuthContext (Supabase Auth), WeatherContext (open-meteo API)
-- `src/hooks/` — useImageUpload, useItemSearch
+- `src/hooks/` — useImageUpload, useProcessingStatus, useBackNavigation
 - `supabase/functions/` — Edge Functions (Deno); see AI Processing above
+
+### Design
+
+Dark only, plum-black with lime actions and pink/lilac extras, tilted "stickers" for fun. Colors, fonts and spacing are variables in
+`src/styles/global.css`. No light mode and no blue accent. Pages must not scroll sideways at 320px.
+
+- Item lists and pickers all use `ItemBrowser` + `utils/itemFilters.ts`: options within a filter
+  group are OR, groups are AND. On the items page the filters live in the URL.
+- Archived and neglected items are filters (`?status=archived`, `?wear=neglected`), not pages.
+- Dialogs are bottom sheets (`Sheet` / `ConfirmSheet`).
 
 ### Patterns
 
 - **Router loaders** for data fetching (not useEffect). Pages export `clientLoader` and use `useLoaderData`.
 - **Router actions** for form submissions. Pages export `clientAction` and use `Form` from React Router.
 - **CSS Modules** everywhere: `import styles from "./Component.module.css"` — class composition via template literals.
-- **Base UI wrapping**: UI components in `common/ui/` wrap `@base-ui/react` primitives with app-specific styling.
+- **Base UI**: only `Sheet` (dialog) and the toast use `@base-ui/react`; forms use native controls.
 - **Image pipeline**: upload → canvas compression → upload to Supabase Storage → store path in DB → signed URL for display.
 - **snake_case ↔ camelCase**: `mapRowToItem()`/`mapRowToOutfit()` in storageCommands handle mapping between Postgres column names and TypeScript types.
 

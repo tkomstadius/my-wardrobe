@@ -51,7 +51,7 @@ function setCache(path: string, url: string): void {
   persistToStorage();
 }
 
-export function invalidateUrlCache(path: string): void {
+function invalidateUrlCache(path: string): void {
   memCache.delete(path);
   persistToStorage();
 }

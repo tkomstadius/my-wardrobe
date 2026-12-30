@@ -18,7 +18,7 @@ export const CATEGORY_TITLES: Record<ItemCategory, string> = Object.fromEntries(
   CATEGORIES.map((cat) => [cat.id, cat.title]),
 ) as Record<ItemCategory, string>;
 
-export const SUBCATEGORIES: Record<ItemCategory, readonly string[]> = {
+const SUBCATEGORIES: Record<ItemCategory, readonly string[]> = {
   tops: [
     'T-Shirt',
     'Tank top',
@@ -44,24 +44,3 @@ export const SUBCATEGORIES: Record<ItemCategory, readonly string[]> = {
 export function getSubCategoriesForCategory(category: ItemCategory): readonly string[] {
   return SUBCATEGORIES[category] || [];
 }
-
-export function getAllSubCategories(): string[] {
-  const allSubCategories = new Set<string>();
-  for (const subCategories of Object.values(SUBCATEGORIES)) {
-    for (const subCategory of subCategories) {
-      allSubCategories.add(subCategory);
-    }
-  }
-  return Array.from(allSubCategories).sort();
-}
-
-// Type for valid subcategories (union of all possible subcategories)
-export type ItemSubCategory =
-  | (typeof SUBCATEGORIES.tops)[number]
-  | (typeof SUBCATEGORIES.bottoms)[number]
-  | (typeof SUBCATEGORIES.dresses)[number]
-  | (typeof SUBCATEGORIES.outerwear)[number]
-  | (typeof SUBCATEGORIES.shoes)[number]
-  | (typeof SUBCATEGORIES.bags)[number]
-  | (typeof SUBCATEGORIES.jewelry)[number]
-  | (typeof SUBCATEGORIES.accessories)[number];
