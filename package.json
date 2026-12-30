@@ -11,7 +11,8 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "test": "playwright test"
+    "test": "playwright test",
+    "backup": "node --env-file=.env scripts/backup.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
